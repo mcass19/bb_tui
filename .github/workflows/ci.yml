@@ -16,10 +16,10 @@ jobs:
       matrix:
         include:
           - elixir: "1.20"
-            erlang: "29.0.4"
+            erlang: "29.1.3"
             lint: true
           - elixir: "1.19"
-            erlang: "28.5.0.4"
+            erlang: "28.5.0.9"
 
     steps:
       - uses: actions/checkout@v7
@@ -76,3 +76,27 @@ jobs:
       # `node:`, so the test node itself has to be distributed.
       - name: Run distributed tests
         run: elixir --sname test -S mix test --only distributed
+
+  # Fails on known advisories in the Hex deps. An advisory that doesn't
+  # apply or has no fix yet can be ignored in mix.exs (`hex:
+  # [ignore_advisories: ...]`), with a comment saying why.
+  audit:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: deps
+          key: ${{ runner.os }}-audit-${{ hashFiles('mix.lock') }}
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29.1.3"
+          elixir-version: "1.20"
+
+      - run: mix deps.get --check-locked
+
+      - run: mix hex.audit
